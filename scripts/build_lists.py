@@ -21,6 +21,7 @@ GENRES = [
     ("war", "War", 10000), ("western", "Western", 10000), ("history", "History", 10000), ("biography", "Biography", 25000),
     ("family", "Family", 25000), ("music", "Music", 10000), ("sport", "Sport", 10000), ("documentary", "Documentary", 5000),
 ]
+GENRE_TOP = 1000
 BOTTOM_MIN_VOTES = 10000
 ENGLISH_MIN_VOTES = 25000
 EN_COUNTRIES = {"United States", "United Kingdom", "Canada", "Australia", "Ireland", "New Zealand"}
@@ -94,7 +95,7 @@ def main(dl, out):
     for slug, g, mv in GENRES:
         l = [m for m in movies.values() if g in m["g"] and m["v"] >= mv]
         l.sort(key=lambda m: (-m["r"], -m["v"]))
-        write(out, "genre-%s.json" % slug, [item(m) for m in l[:100]], {"genre": g, "minVotes": mv})
+        write(out, "genre-%s.json" % slug, [item(m) for m in l[:GENRE_TOP]], {"genre": g, "minVotes": mv})
     b = [m for m in movies.values() if m["v"] >= BOTTOM_MIN_VOTES]
     b.sort(key=lambda m: (m["r"], -m["v"]))
     write(out, "bottom.json", [item(m) for m in b[:100]], {"minVotes": BOTTOM_MIN_VOTES})
