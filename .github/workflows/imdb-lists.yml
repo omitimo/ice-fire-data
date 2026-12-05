@@ -1,0 +1,32 @@
+name: IMDb lists
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: imdb-lists
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download IMDb non-commercial datasets
+        run: |
+          mkdir -p dl
+          curl -sSfL --retry 3 -o dl/title.basics.tsv.gz https://datasets.imdbws.com/title.basics.tsv.gz
+          curl -sSfL --retry 3 -o dl/title.ratings.tsv.gz https://datasets.imdbws.com/title.ratings.tsv.gz
+          ls -la dl
+      - name: Build lists
+        run: python3 scripts/build_lists.py dl data
+      - name: Commit
+        run: |
+          git config user.name "ice-fire-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && echo "no change" && exit 0
+          git commit -m "IMDb lists $(date -u +%F)"
+          git push

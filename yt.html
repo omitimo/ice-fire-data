@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICE &amp; FIRE trailer</title>
+<style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}#p{position:absolute;left:0;top:0;width:100%;height:100%;border:0}</style>
+</head>
+<body>
+<div id="p"></div>
+<script>
+// ICE & FIRE TV uygulamasinin fragman oynaticisi: YouTube'un resmi gomulu oynaticisi (IFrame API).
+// Ust pencere ile postMessage: {src:"icefire-yt", ev:"ready"|"state"|"time"|"error"} / komut {dst:"icefire-yt", cmd:"play"|"pause"|"seek", t}
+(function () {
+  var q = {};
+  location.search.replace(/^\?/, "").split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) q[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
+  var vid = (q.v || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 11), player = null;
+  function send(o) { o.src = "icefire-yt"; try { parent.postMessage(JSON.stringify(o), "*"); } catch (e) {} }
+  window.onYouTubeIframeAPIReady = function () {
+    if (!vid) { send({ ev: "error", code: "novideo" }); return; }
+    player = new YT.Player("p", {
+      width: "100%", height: "100%", videoId: vid,
+      playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, playsinline: 1, fs: 0, disablekb: 1, cc_load_policy: 0, origin: location.origin },
+      events: {
+        onReady: function () {
+          try { player.playVideo(); } catch (e) {}
+          send({ ev: "ready", d: player.getDuration() });
+          setInterval(function () { try { send({ ev: "time", t: player.getCurrentTime(), d: player.getDuration(), s: player.getPlayerState() }); } catch (e) {} }, 500);
+        },
+        onStateChange: function (e) { send({ ev: "state", s: e.data }); },
+        onError: function (e) { send({ ev: "error", code: e.data }); }
+      }
+    });
+  };
+  window.addEventListener("message", function (e) {
+    var m = e.data;
+    if (typeof m === "string") { try { m = JSON.parse(m); } catch (x) { return; } }
+    if (!m || m.dst !== "icefire-yt" || !player) return;
+    try {
+      if (m.cmd === "play") player.playVideo();
+      else if (m.cmd === "pause") player.pauseVideo();
+      else if (m.cmd === "seek") player.seekTo(Math.max(0, +m.t || 0), true);
+    } catch (x) {}
+  });
+  var s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
+  setTimeout(function () { if (!window.YT || !player) send({ ev: "error", code: "apitimeout" }); }, 15000);
+})();
+</script>
+</body>
+</html>
