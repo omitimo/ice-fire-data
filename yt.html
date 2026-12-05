@@ -11,12 +11,13 @@
 <div id="p"></div>
 <script>
 // ICE & FIRE TV uygulamasinin fragman oynaticisi: YouTube'un resmi gomulu oynaticisi (IFrame API).
-// Ust pencere ile postMessage: {src:"icefire-yt", ev:"ready"|"state"|"time"|"error"} / komut {dst:"icefire-yt", cmd:"play"|"pause"|"seek", t}
+// Ust pencere ile postMessage: {src:"icefire-yt", k, ev:"ready"|"state"|"time"|"error"} / komut {dst:"icefire-yt", cmd:"play"|"pause"|"seek"|"mute"|"unmute", t}
+// ?v=<YouTube id>  &k=<cerceve no: arka plan fragmanlari icin>  &m=1 (sessiz baslat)
 (function () {
   var q = {};
   location.search.replace(/^\?/, "").split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) q[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
   var vid = (q.v || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 11), player = null;
-  function send(o) { o.src = "icefire-yt"; try { parent.postMessage(JSON.stringify(o), "*"); } catch (e) {} }
+  function send(o) { o.src = "icefire-yt"; if (q.k) o.k = q.k; try { parent.postMessage(JSON.stringify(o), "*"); } catch (e) {} }
   window.onYouTubeIframeAPIReady = function () {
     if (!vid) { send({ ev: "error", code: "novideo" }); return; }
     player = new YT.Player("p", {
@@ -24,9 +25,9 @@
       playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, playsinline: 1, fs: 0, disablekb: 1, cc_load_policy: 0, origin: location.origin },
       events: {
         onReady: function () {
-          try { player.playVideo(); } catch (e) {}
+          try { if (q.m === "1") player.mute(); player.playVideo(); } catch (e) {}
           send({ ev: "ready", d: player.getDuration() });
-          setInterval(function () { try { send({ ev: "time", t: player.getCurrentTime(), d: player.getDuration(), s: player.getPlayerState() }); } catch (e) {} }, 500);
+          setInterval(function () { try { send({ ev: "time", t: player.getCurrentTime(), d: player.getDuration(), s: player.getPlayerState(), mu: player.isMuted() ? 1 : 0 }); } catch (e) {} }, 500);
         },
         onStateChange: function (e) { send({ ev: "state", s: e.data }); },
         onError: function (e) { send({ ev: "error", code: e.data }); }
@@ -41,6 +42,8 @@
       if (m.cmd === "play") player.playVideo();
       else if (m.cmd === "pause") player.pauseVideo();
       else if (m.cmd === "seek") player.seekTo(Math.max(0, +m.t || 0), true);
+      else if (m.cmd === "mute") player.mute();
+      else if (m.cmd === "unmute") { player.unMute(); player.setVolume(100); }
     } catch (x) {}
   });
   var s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);

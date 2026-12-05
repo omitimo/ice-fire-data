@@ -1,0 +1,29 @@
+name: Box office
+on:
+  schedule:
+    - cron: "43 13 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: data-commit
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Box office, in theaters, coming soon
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: python3 scripts/build_boxoffice.py data
+      - name: Commit
+        run: |
+          git config user.name "ice-fire-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/boxoffice.json
+          git diff --cached --quiet && echo "no change" && exit 0
+          git commit -m "Box office $(date -u +%F)"
+          for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done
+          exit 1
