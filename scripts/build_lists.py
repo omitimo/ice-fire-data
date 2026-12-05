@@ -88,10 +88,29 @@ def country_of(tt, cache):
     return c
 
 
+def load_block(out):
+    """Hint yapimlari (build_block.py): bu listelerde hic gosterilmez"""
+    try:
+        with open(os.path.join(out, "block-in.json"), encoding="utf-8") as f:
+            ids = json.load(f).get("ids") or ""
+    except (OSError, ValueError):
+        return set()
+    s, v = set(), 0
+    for d in ids.split(","):
+        if d:
+            v += int(d, 36)
+            s.add("tt%07d" % v if v < 10000000 else "tt%d" % v)
+    return s
+
+
 def main(dl, out):
     os.makedirs(out, exist_ok=True)
     movies = load(dl)
-    print("movies with >=1000 votes:", len(movies))
+    block = load_block(out)
+    for tt in list(movies):
+        if tt in block:
+            del movies[tt]
+    print("movies with >=1000 votes:", len(movies), "(blocked Indian titles: %d)" % len(block))
     for slug, g, mv in GENRES:
         l = [m for m in movies.values() if g in m["g"] and m["v"] >= mv]
         l.sort(key=lambda m: (-m["r"], -m["v"]))
@@ -121,7 +140,7 @@ def main(dl, out):
         if cs is None:
             continue
         first = cs.split(",")[0].strip()
-        if first in EN_COUNTRIES:
+        if first in EN_COUNTRIES and "India" not in cs:
             eng.append(m)
     with open(cache_path, "w", encoding="utf-8") as f:
         json.dump(cache, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
