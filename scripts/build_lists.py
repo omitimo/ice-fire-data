@@ -112,9 +112,13 @@ def main(dl, out):
             del movies[tt]
     print("movies with >=1000 votes:", len(movies), "(blocked Indian titles: %d)" % len(block))
     for slug, g, mv in GENRES:
-        l = [m for m in movies.values() if g in m["g"] and m["v"] >= mv]
-        l.sort(key=lambda m: (-m["r"], -m["v"]))
-        write(out, "genre-%s.json" % slug, [item(m) for m in l[:GENRE_TOP]], {"genre": g, "minVotes": mv})
+        # 1000'e kadar: az oylu ama yuksek puanli basliklar one gecmesin diye IMDb Top 250 gibi agirlikli puan
+        floor = 1000 if g == "Documentary" else 3000
+        l = [m for m in movies.values() if g in m["g"] and m["v"] >= floor]
+        if l:
+            c = sum(m["r"] for m in l) / len(l)
+            l.sort(key=lambda m: -((m["v"] / (m["v"] + mv)) * m["r"] + (mv / (m["v"] + mv)) * c))
+        write(out, "genre-%s.json" % slug, [item(m) for m in l[:GENRE_TOP]], {"genre": g, "minVotes": floor, "weightVotes": mv})
     b = [m for m in movies.values() if m["v"] >= BOTTOM_MIN_VOTES]
     b.sort(key=lambda m: (m["r"], -m["v"]))
     write(out, "bottom.json", [item(m) for m in b[:100]], {"minVotes": BOTTOM_MIN_VOTES})
