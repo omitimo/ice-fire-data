@@ -191,7 +191,7 @@ def main():
         pass
     # 1) weekend top 10
     wk = None
-    for fn in (bom_weekend, numbers_weekend):
+    for fn in (numbers_weekend, bom_weekend):
         try:
             wk = fn()
             print("weekend from", wk["source"], "-", wk["label"], len(wk["items"]))
@@ -229,7 +229,8 @@ def main():
         if i in top_ids or any(n["tm"] == i for n in now):
             continue
         f = film(i)
-        if f and f["pp"] and (f["rd"] or "9") <= TODAY.isoformat():
+        # yeniden gosterimler (eski filmler) haric: son ~5 ayda vizyona girenler
+        if f and f["pp"] and (TODAY - datetime.timedelta(days=160)).isoformat() <= (f["rd"] or "0") <= TODAY.isoformat():
             now.append(f)
     now.sort(key=lambda f: -f["pop"])
     now = now[:30]
@@ -244,13 +245,20 @@ def main():
                 continue
             seen.add(x["id"])
             f = film(x["id"])
-            if f and f["yt"] and f["pp"] and f["rd"] and f["rd"] > TODAY.isoformat():
+            if f and f["yt"] and f["pp"] and f["rd"] and f["rd"] > TODAY.isoformat() and f["pop"] >= 3:
                 soon.append(f)
-        if r.get("total_pages", 0) <= pg or len(soon) >= 90:
+        if r.get("total_pages", 0) <= pg or len(soon) >= 70:
             break
     soon.sort(key=lambda f: (f["rd"], -f["pop"]))
+    wdate = ""
+    m = re.search(r"([A-Z][a-z]+ \d{1,2}, \d{4})", (wk or {}).get("label", ""))
+    if m:
+        try:
+            wdate = datetime.datetime.strptime(m.group(1), "%B %d, %Y").date().isoformat()
+        except ValueError:
+            pass
     data = {"updated": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ"), "weekendSource": wk["source"] if wk else "",
-            "weekendLabel": wk["label"] if wk else "", "weekend": weekend, "now": now, "soon": soon}
+            "weekendLabel": wk["label"] if wk else "", "weekendDate": wdate or old.get("weekendDate", ""), "weekend": weekend, "now": now, "soon": soon}
     json.dump(data, open(path, "w"), ensure_ascii=False, separators=(",", ":"))
     print("weekend %d | now %d | soon %d | %d bytes" % (len(weekend), len(now), len(soon), os.path.getsize(path)))
 
