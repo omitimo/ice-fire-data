@@ -10,17 +10,15 @@ html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
 #p{position:absolute;left:0;top:0;width:100%;height:100%;border:0}
 #cv{position:absolute;left:0;top:0;width:100%;height:100%;background:#000;z-index:2}
 #cv.off{display:none}
-#cv i{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:6px solid rgba(255,255,255,.9);border-left-color:transparent;animation:s .9s linear infinite}
-@keyframes s{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<div id="cv"><i></i></div>
+<div id="cv"></div>
 <script>
 // ICE & FIRE TV uygulamasinin fragman oynaticisi (v2).
 // - YouTube gizlilik modu (youtube-nocookie.com), IFrame API kutuphanesi yok: sade gomme + kendi postMessage koprumuz
 // - Reklam: oynatici "baslamadi" (-1) durumundayken sure, videonun kendi suresinden farkli ve zaman ilerliyorsa reklamdir.
-//   Reklam goruldugunde gomme yeniden yuklenir (reklam atlanir, en fazla 2 kez); reklam suresince kapak (siyah + halka) ve ses kapali.
+//   Reklam goruldugunde gomme yeniden yuklenir (reklam atlanir, en fazla 2 kez); reklam suresince siyah kapak (yukleme halkasini uygulama gosteriyor) ve ses kapali.
 // - Ses: her zaman sessiz baslar; asil video oynamaya baslayinca istenen ses durumu uygulanir (reklam sesi hic duyulmaz).
 // Ust pencere ile: {src:"icefire-yt", k, ev:"ready"|"state"|"time"|"error"|"ad"} / komut {dst:"icefire-yt", cmd:"play"|"pause"|"seek"|"mute"|"unmute", t}
 // ?v=<YouTube id> &k=<cerceve no> &m=1 (sessiz) &nc=0 (youtube.com) &dbg=1 (ham mesajlar window.__log)
