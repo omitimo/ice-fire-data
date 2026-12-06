@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICE &amp; FIRE trailer</title>
+<style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}#p{position:absolute;left:0;top:0;width:100%;height:100%;border:0}</style>
+</head>
+<body>
+<script>
+// ICE & FIRE TV uygulamasinin fragman oynaticisi.
+// v2: YouTube'un gizlilik modu (youtube-nocookie.com), IFrame API kutuphanesi YOK: sade gomme + kendi postMessage koprumuz.
+// Ust pencere ile: {src:"icefire-yt", k, ev:"ready"|"state"|"time"|"error"|"ad"} / komut {dst:"icefire-yt", cmd:"play"|"pause"|"seek"|"mute"|"unmute", t}
+// ?v=<YouTube id> &k=<cerceve no> &m=1 (sessiz baslat) &nc=0 (youtube.com kullan) &dbg=1 (ham mesajlari window.__log'a yaz)
+(function () {
+  var q = {};
+  location.search.replace(/^\?/, "").split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) q[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
+  var vid = (q.v || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 11);
+  var host = q.nc === "0" ? "https://www.youtube.com" : "https://www.youtube-nocookie.com";
+  var S = { ready: false, t: 0, d: 0, s: -1, mu: q.m === "1" ? 1 : 0, ad: 0, lastT: -1, stall: 0, retried: 0 };
+  var dbg = q.dbg === "1"; window.__log = [];
+  function send(o) { o.src = "icefire-yt"; if (q.k) o.k = q.k; try { parent.postMessage(JSON.stringify(o), "*"); } catch (e) {} }
+  if (!vid) { send({ ev: "error", code: "novideo" }); return; }
+  var f = null, listenT = null, tickT = null;
+  function src() {
+    return host + "/embed/" + vid + "?enablejsapi=1&autoplay=1&mute=" + (q.m === "1" ? 1 : 0) + "&controls=0&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1&fs=0&disablekb=1&cc_load_policy=0" +
+      "&origin=" + encodeURIComponent(location.origin) + "&widget_referrer=" + encodeURIComponent(location.href);
+  }
+  function post(o) { if (!f || !f.contentWindow) return; o.id = 1; o.channel = "widget"; try { f.contentWindow.postMessage(JSON.stringify(o), host); } catch (e) {} }
+  function cmd(fn, args) { post({ event: "command", func: fn, args: args || [] }); }
+  function build() {
+    if (f) f.parentNode.removeChild(f);
+    S.ready = false;
+    f = document.createElement("iframe");
+    f.id = "p"; f.setAttribute("allow", "autoplay; encrypted-media"); f.setAttribute("frameborder", "0");
+    f.src = src();
+    f.onload = function () {
+      clearInterval(listenT);
+      var n = 0;
+      listenT = setInterval(function () { post({ event: "listening" }); if (++n > 40 || S.ready) clearInterval(listenT); }, 250);
+    };
+    document.body.appendChild(f);
+  }
+  // reklam tespiti: oynuyor (s=1) ama asil videonun zamani ilerlemiyor -> reklam; ya da oynaticinin kendi reklam isaretleri
+  function adCheck(info) {
+    var flag = 0;
+    if (info) {
+      if (info.adState === 1 || info.adState === "1") flag = 1;
+      var vd = info.videoData;
+      if (vd && vd.video_id && vd.video_id !== vid) flag = 1;
+    }
+    return flag;
+  }
+  function onMsg(e) {
+    if (!f || e.source !== f.contentWindow) return;
+    var m = e.data; if (typeof m === "string") { try { m = JSON.parse(m); } catch (x) { return; } }
+    if (!m || !m.event) return;
+    if (dbg && window.__log.length < 400) window.__log.push(JSON.stringify(m).slice(0, 600));
+    if (m.event === "onReady" || m.event === "initialDelivery") {
+      if (!S.ready) {
+        S.ready = true;
+        post({ event: "command", func: "addEventListener", args: ["onStateChange"] });
+        post({ event: "command", func: "addEventListener", args: ["onError"] });
+        if (q.m === "1") cmd("mute"); cmd("playVideo");
+        send({ ev: "ready", d: S.d });
+      }
+    }
+    var info = m.info;
+    if ((m.event === "infoDelivery" || m.event === "initialDelivery") && info && typeof info === "object") {
+      if (typeof info.currentTime === "number") S.t = info.currentTime;
+      if (typeof info.duration === "number" && info.duration > 0) S.d = info.duration;
+      if (typeof info.playerState === "number") S.s = info.playerState;
+      if (typeof info.muted === "boolean") S.mu = info.muted ? 1 : 0;
+      var a = adCheck(info); if (a !== S.ad && (a || info.adState != null || info.videoData)) { S.ad = a; send({ ev: "ad", ad: a }); }
+    }
+    if (m.event === "onStateChange") { S.s = +m.info; send({ ev: "state", s: S.s }); }
+    if (m.event === "onError") send({ ev: "error", code: m.info });
+  }
+  window.addEventListener("message", function (e) {
+    if (f && e.source === f.contentWindow) { onMsg(e); return; }
+    var m = e.data;
+    if (typeof m === "string") { try { m = JSON.parse(m); } catch (x) { return; } }
+    if (!m || m.dst !== "icefire-yt") return;
+    if (m.cmd === "play") cmd("playVideo");
+    else if (m.cmd === "pause") cmd("pauseVideo");
+    else if (m.cmd === "seek") cmd("seekTo", [Math.max(0, +m.t || 0), true]);
+    else if (m.cmd === "mute") cmd("mute");
+    else if (m.cmd === "unmute") { cmd("unMute"); cmd("setVolume", [100]); }
+  });
+  // zaman bildirimi (eski oynaticiyla ayni bicim) + "oynuyor ama ilerlemiyor" reklam sezgisi
+  tickT = setInterval(function () {
+    if (!S.ready) return;
+    if (S.s === 1) {
+      if (S.lastT >= 0 && Math.abs(S.t - S.lastT) < 0.01) S.stall++; else S.stall = 0;
+    } else S.stall = 0;
+    S.lastT = S.t;
+    var adNow = S.ad || (S.s === 1 && S.stall >= 4 && S.t < 1) ? 1 : 0;
+    send({ ev: "time", t: S.t, d: S.d, s: S.s, mu: S.mu, ad: adNow });
+  }, 500);
+  build();
+  setTimeout(function () { if (!S.ready) send({ ev: "error", code: "apitimeout" }); }, 15000);
+})();
+</script>
+</body>
+</html>
